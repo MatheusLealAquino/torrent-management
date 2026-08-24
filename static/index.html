@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Torrent Management</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #eef2f0;
+        --panel: #ffffff;
+        --text: #17211c;
+        --muted: #5d6d65;
+        --border: #cbd6d0;
+        --accent: #0f766e;
+        --accent-strong: #115e59;
+        --danger: #b42318;
+        --ok: #16794c;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background:
+          linear-gradient(135deg, rgba(15, 118, 110, 0.14), transparent 38%),
+          linear-gradient(315deg, rgba(36, 99, 62, 0.12), transparent 34%),
+          var(--bg);
+        color: var(--text);
+        font-family: Verdana, Geneva, sans-serif;
+      }
+
+      main {
+        width: min(720px, calc(100% - 32px));
+        margin: 0 auto;
+        padding: 56px 0;
+      }
+
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        box-shadow: 0 18px 48px rgba(23, 33, 28, 0.12);
+        padding: 28px;
+      }
+
+      h1 {
+        margin: 0 0 8px;
+        font-size: clamp(1.8rem, 4vw, 2.6rem);
+        line-height: 1.1;
+      }
+
+      p {
+        color: var(--muted);
+        line-height: 1.5;
+        margin: 0 0 24px;
+      }
+
+      label {
+        display: block;
+        font-weight: 700;
+        margin-bottom: 8px;
+      }
+
+      textarea {
+        width: 100%;
+        min-height: 150px;
+        resize: vertical;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        color: var(--text);
+        font: inherit;
+        line-height: 1.4;
+        padding: 14px;
+      }
+
+      textarea:focus {
+        border-color: var(--accent);
+        outline: 3px solid rgba(15, 118, 110, 0.18);
+      }
+
+      .actions {
+        align-items: center;
+        display: flex;
+        gap: 12px;
+        justify-content: space-between;
+        margin-top: 18px;
+      }
+
+      button {
+        background: var(--accent);
+        border: 0;
+        border-radius: 8px;
+        color: #ffffff;
+        cursor: pointer;
+        font: inherit;
+        font-weight: 700;
+        min-height: 46px;
+        padding: 0 18px;
+      }
+
+      button:hover {
+        background: var(--accent-strong);
+      }
+
+      button:disabled {
+        cursor: wait;
+        opacity: 0.7;
+      }
+
+      .status {
+        color: var(--muted);
+        font-size: 0.95rem;
+        min-height: 1.5em;
+        overflow-wrap: anywhere;
+      }
+
+      .status.error {
+        color: var(--danger);
+      }
+
+      .status.ok {
+        color: var(--ok);
+      }
+
+      @media (max-width: 560px) {
+        main {
+          width: min(100% - 20px, 720px);
+          padding: 24px 0;
+        }
+
+        .panel {
+          padding: 20px;
+        }
+
+        .actions {
+          align-items: stretch;
+          flex-direction: column;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="panel" aria-labelledby="title">
+        <h1 id="title">Torrent Management</h1>
+        <p>Cole um magnet link para enviar o download ao qBittorrent deste computador.</p>
+
+        <form id="torrent-form">
+          <label for="magnet">Magnet link</label>
+          <textarea id="magnet" name="magnet" placeholder="magnet:?xt=urn:btih:..." autocomplete="off" required></textarea>
+          <div class="actions">
+            <button id="submit-button" type="submit">Iniciar download</button>
+            <div id="status" class="status" role="status" aria-live="polite"></div>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <script>
+      const form = document.querySelector("#torrent-form");
+      const magnetInput = document.querySelector("#magnet");
+      const statusEl = document.querySelector("#status");
+      const submitButton = document.querySelector("#submit-button");
+
+      function setStatus(message, type = "") {
+        statusEl.textContent = message;
+        statusEl.className = `status ${type}`.trim();
+      }
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        const magnet = magnetInput.value.trim();
+        if (!magnet.startsWith("magnet:?")) {
+          setStatus("Informe um magnet link valido.", "error");
+          return;
+        }
+
+        submitButton.disabled = true;
+        setStatus("Enviando...");
+
+        try {
+          const response = await fetch("/api/torrents", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ magnet }),
+          });
+
+          const payload = await response.json();
+          if (!response.ok) {
+            throw new Error(payload.error || "Erro ao enviar magnet.");
+          }
+
+          setStatus("Download enviado ao qBittorrent.", "ok");
+          magnetInput.value = "";
+        } catch (error) {
+          setStatus(error.message, "error");
+        } finally {
+          submitButton.disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>
